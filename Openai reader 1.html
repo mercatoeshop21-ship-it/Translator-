@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
+<meta name="theme-color" content="#f5f0e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>AI Word Reader</title>
+<style>
+:root{--paper:#f5f0e6;--ink:#25231f;--muted:#77736b;--line:#ded8cd;--accent:#d8b84f;--panel:#fffdf8;--safe-top:env(safe-area-inset-top);--safe-bottom:env(safe-area-inset-bottom)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#e9e6df;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{padding:var(--safe-top) 0 var(--safe-bottom)}
+button,input,select{font:inherit}button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 13px;min-height:40px;cursor:pointer}button:active{transform:scale(.98)}button.primary{background:#292822;color:#fff;border-color:#292822}button:disabled{opacity:.35;cursor:not-allowed}
+header{position:sticky;top:0;z-index:20;background:rgba(250,248,242,.94);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.brand{font-weight:750;letter-spacing:-.03em;font-size:17px;white-space:nowrap}.spacer{flex:1}.iconbtn{width:40px;padding:0;font-size:18px}.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+main{max-width:980px;margin:0 auto;padding:12px 12px 90px}.welcome{max-width:520px;margin:12vh auto 0;text-align:center;padding:24px}.welcome .mark{font-size:38px;margin-bottom:8px}.welcome h1{font-size:27px;letter-spacing:-.04em;margin:8px 0}.welcome p{color:var(--muted);margin:8px auto 20px;max-width:390px}.upload{display:inline-flex;align-items:center;gap:8px}.hint{font-size:12px;color:var(--muted);margin-top:12px}
+#reader{display:none}.readerbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 12px}.readerbar .group{display:flex;gap:6px;align-items:center}.readerbar select{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px;min-height:40px;color:var(--ink)}#pageInfo{font-size:13px;color:var(--muted);min-width:72px;text-align:center}
+#stage{min-height:55vh;display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:2px 0 24px;overscroll-behavior:contain}
+.paper{position:relative;background:var(--paper);color:var(--ink);box-shadow:0 5px 25px #25231f18;border-radius:2px;overflow:hidden;max-width:100%;touch-action:pan-x pan-y pinch-zoom}
+#pdfCanvas{display:block;max-width:100%;height:auto}
+.textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-size-adjust:none;transform-origin:0 0;opacity:1;user-select:text;-webkit-user-select:text}
+.textLayer span,.textLayer br{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;cursor:text}
+.textLayer ::selection{background:rgba(60,130,220,.25)}
+.reflow{width:min(100%,720px);min-height:65vh;padding:clamp(22px,6vw,58px);font-family:Georgia,"Times New Roman",serif;font-size:19px;line-height:1.82;white-space:normal;overflow-wrap:anywhere;box-shadow:0 5px 25px #25231f18}
+.reflow p{margin:0 0 1.15em}.reflow[dir=rtl]{text-align:right;font-family:Georgia,serif}
+.empty-note{color:var(--muted);text-align:center;padding:35px 15px}
+#popup{position:fixed;z-index:1000;max-width:min(240px,calc(100vw - 24px));min-width:58px;padding:5px 9px;border-radius:7px;background:#fff59d;color:#292719;border:1px solid #e5d66d;box-shadow:0 4px 14px #0002;font-size:14px;line-height:1.35;opacity:0;pointer-events:auto;transition:opacity .28s ease;word-break:normal;overflow-wrap:anywhere}
+#popup.show{opacity:1}#popup .small{display:block;font-size:10px;color:#77704b;margin-top:2px}
+#settingsPanel{display:none;position:fixed;inset:0;z-index:50;background:#0006;align-items:flex-end;justify-content:center}
+#settingsPanel.open{display:flex}.sheet{width:min(100%,560px);max-height:88dvh;overflow:auto;background:var(--panel);border-radius:20px 20px 0 0;padding:20px 18px calc(22px + var(--safe-bottom));box-shadow:0 -8px 35px #0002}
+.sheethead{display:flex;align-items:center;margin-bottom:14px}.sheet h2{font-size:20px;margin:0}.field{display:grid;gap:5px;margin:13px 0}.field label{font-size:13px;color:var(--muted)}.field input,.field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:white;color:#222}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.note{font-size:12px;color:var(--muted)}.error{color:#a52e24;background:#fff0ed;border:1px solid #f1c7c1;padding:10px 12px;border-radius:10px;margin:10px 0;display:none}
+footer{position:fixed;bottom:0;left:0;right:0;z-index:15;padding:8px 12px calc(8px + var(--safe-bottom));background:rgba(250,248,242,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:none;justify-content:center}
+footer .footinner{width:min(980px,100%);display:flex;align-items:center;gap:8px}footer .footinner span{font-size:12px;color:var(--muted);flex:1}
+body[data-theme=white]{--paper:#fff;--ink:#242424}body[data-theme=cream]{--paper:#f5f0e6;--ink:#29251f}body[data-theme=sepia]{--paper:#efe0c4;--ink:#493724}body[data-theme=night]{--paper:#202329;--ink:#e7e5df;--panel:#30343b;--line:#4a4e55;--muted:#aaa}
+body[data-theme=night]{background:#17191d;color:#e7e5df}body[data-theme=night] header,body[data-theme=night] footer{background:rgba(35,38,44,.94)}body[data-theme=night] button,body[data-theme=night] select{background:#30343b;color:#eee;border-color:#4a4e55}body[data-theme=night] .welcome p{color:#aaa}body[data-theme=night] .sheet{background:#252930;color:#eee}body[data-theme=night] .field input,body[data-theme=night] .field select{background:#30343b;color:#eee;border-color:#4a4e55}
+@media(min-width:700px){main{padding-top:20px}.welcome{margin-top:10vh}header{padding-left:max(18px,calc((100vw - 980px)/2));padding-right:max(18px,calc((100vw - 980px)/2))}}
+</style>
+</head>
+<body data-theme="cream">
+<header>
+  <div class="brand">◈ AI Word Reader</div><div class="spacer"></div>
+  <div class="toolbar">
+    <button id="openBtn" class="iconbtn" aria-label="Open PDF" title="Open PDF">＋</button>
+    <button id="settingsBtn" class="iconbtn" aria-label="Settings" title="Settings">⚙</button>
+  </div>
+  <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+</header>
+<main>
+  <section id="welcome" class="welcome">
+    <div class="mark">📖</div><h1>Your reading, understood.</h1>
+    <p>Open a PDF, keep its original layout or switch to a clean reading view. Tap any word to translate it.</p>
+    <label class="upload primary" style="border-radius:12px;padding:12px 18px;cursor:pointer">
+      <span>＋ Open a PDF</span><input id="welcomeInput" type="file" accept="application/pdf,.pdf" hidden>
+    </label>
+    <div class="hint">PDF files stay in your browser. No upload required.</div>
+    <div id="welcomeError" class="error" role="alert"></div>
+  </section>
+  <section id="reader">
+    <div class="readerbar">
+      <div class="group"><button id="prevBtn" aria-label="Previous page">‹</button><span id="pageInfo">1 / 1</span><button id="nextBtn" aria-label="Next page">›</button></div>
+      <div class="spacer"></div>
+      <select id="viewMode" aria-label="View mode"><option value="original">Original</option><option value="reflow">Reflow</option></select>
+      <select id="theme" aria-label="Paper theme"><option value="cream">Cream</option><option value="white">White</option><option value="sepia">Sepia</option><option value="night">Night</option></select>
+    </div>
+    <div id="errorBox" class="error" role="alert"></div>
+    <div id="stage"><div class="empty-note">Preparing your page…</div></div>
+  </section>
+</main>
+<footer id="footer"><div class="footinner"><span id="docName">PDF open</span><button id="exportBtn">Export vocabulary CSV</button></div></footer>
+<div id="popup" role="status" aria-live="polite"></div>
+<div id="settingsPanel" aria-hidden="true">
+ <div class="sheet">
+  <div class="sheethead"><h2>Settings</h2><div class="spacer"></div><button id="closeSettings" class="iconbtn" aria-label="Close">×</button></div>
+  <div class="field"><label for="targetLang">Target language</label><select id="targetLang"><option value="en">English</option><option value="de">German</option><option value="fr">French</option><option value="es">Spanish</option><option value="hr">Croatian</option><option value="ar">Arabic</option></select></div>
+  <div class="field"><label for="endpoint">OpenAI-compatible endpoint (optional)</label><input id="endpoint" type="url" placeholder="https://api.openai.com/v1/chat/completions"></div>
+  <div class="field"><label for="apiKey">API key (stored only in this browser)</label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-…"></div>
+  <div class="field"><label for="model">Model</label><input id="model" type="text" placeholder="gpt-4o-mini"></div>
+  <p class="note">Without an endpoint and key, the app uses its built-in offline mini-dictionary. The dictionary is intentionally small; unknown words are shown unchanged. For broader translation, configure an endpoint you trust. Your key is saved in localStorage on this device.</p>
+  <button id="saveSettings" class="primary" style="width:100%;margin-top:8px">Save settings</button>
+ </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.min.mjs" type="module"></script>
+<script type="module">
+import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.8.69/pdf.worker.min.mjs";
+const $=id=>document.getElementById(id);
+const state={pdf:null,page:1,view:localStorage.getItem("awr_view")||new URLSearchParams(location.search).get("view")||"original",lang:localStorage.getItem("awr_lang")||new URLSearchParams(location.search).get("lang")||"en",theme:localStorage.getItem("awr_theme")||"cream",pageText:[],vocab:[],controller:null,fadeTimer:null,hideTimer:null,renderTask:null};
+const dict={
+ en:{hallo:"hello",welt:"world",liebe:"love",buch:"book",haus:"house",wasser:"water",zeit:"time",freund:"friend",danke:"thank you",bitte:"please",bonjour:"hello",merci:"thank you",hola:"hello",gracias:"thank you",zdravo:"hello",hvala:"thank you",knjiga:"book",ljubav:"love",voda:"water",dobar:"good",dobro:"well",casa:"house",agua:"water",libro:"book",amor:"love",maison:"house",eau:"water",livre:"book",amour:"love"},
+ de:{hello:"Hallo",world:"Welt",love:"Liebe",book:"Buch",house:"Haus",water:"Wasser",time:"Zeit",friend:"Freund",please:"bitte",thank:"danke"},
+ fr:{hello:"bonjour",world:"monde",love:"amour",book:"livre",house:"maison",water:"eau",time:"temps",friend:"ami",please:"s'il vous plaît",thank:"merci"},
+ es:{hello:"hola",world:"mundo",love:"amor",book:"libro",house:"casa",water:"agua",time:"tiempo",friend:"amigo",please:"por favor",thank:"gracias"},
+ hr:{hello:"zdravo",world:"svijet",love:"ljubav",book:"knjiga",house:"kuća",water:"voda",time:"vrijeme",friend:"prijatelj",please:"molim",thank:"hvala"},
+ ar:{hello:"مرحبا",world:"العالم",love:"حب",book:"كتاب",house:"منزل",water:"ماء",time:"وقت",friend:"صديق",please:"من فضلك",thank:"شكرا"}
+};
+const langNames={en:"English",de:"German",fr:"French",es:"Spanish",hr:"Croatian",ar:"Arabic"};
+function syncUrl(){const u=new URL(location.href);u.searchParams.set("lang",state.lang);u.searchParams.set("view",state.view);history.replaceState({}, "",u)}
+function showError(el,msg){el.textContent=msg;el.style.display="block"}
+function clearError(el){el.textContent="";el.style.display="none"}
+function setTheme(t){state.theme=t;document.body.dataset.theme=t; $("theme").value=t;localStorage.setItem("awr_theme",t)}
+function setLang(l){state.lang=l;$("targetLang").value=l;localStorage.setItem("awr_lang",l);syncUrl()}
+function setView(v){state.view=v;$("viewMode").value=v;localStorage.setItem("awr_view",v);syncUrl();if(state.pdf)renderPage()}
+function setBusy(on){$("prevBtn").disabled=on||state.page<=1;$("nextBtn").disabled=on||!state.pdf||state.page>=state.pdf.numPages}
+async function loadPdf(file){
+ const err=$("welcomeError");clearError(err);clearError($("errorBox"));
+ if(!file)return;
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){showError(err,"Please choose a PDF file.");return}
+ try{
+  $("welcome").style.display="none";$("reader").style.display="block";$("footer").style.display="flex";$("stage").innerHTML='<div class="empty-note">Opening PDF…</div>';
+  const bytes=await file.arrayBuffer();
+  const task=pdfjsLib.getDocument({data:new Uint8Array(bytes)});
+  state.pdf=await task.promise;state.page=1;$("docName").textContent=file.name;
+  await renderPage();
+ }catch(e){$("reader").style.display="none";$("footer").style.display="none";$("welcome").style.display="block";showError(err,"Could not open this PDF. It may be damaged, encrypted, or unsupported. "+(e?.message||""))}
+}
+async function renderPage(){
+ if(!state.pdf)return;setBusy(true);hidePopup();const stage=$("stage");stage.innerHTML="";
+ try{
+  const page=await state.pdf.getPage(state.page);const base=page.getViewport({scale:1});
+  const maxWidth=Math.min(stage.clientWidth||innerWidth-24,900);const scale=Math.min(maxWidth/base.width,2.2);const viewport=page.getViewport({scale});
+  const textContent=await page.getTextContent();
+  state.pageText=textContent.items.map(x=>x.str||"").filter(Boolean);
+  if(state.view==="reflow"){renderReflow(textContent.items);$("pageInfo").textContent=`${state.page} / ${state.pdf.numPages}`;setBusy(false);return}
+  const paper=document.createElement("div");paper.className="paper";paper.style.width=viewport.width+"px";paper.style.height=viewport.height+"px";
+  const canvas=document.createElement("canvas");canvas.id="pdfCanvas";const ctx=canvas.getContext("2d",{alpha:false});const dpr=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.floor(viewport.width*dpr);canvas.height=Math.floor(viewport.height*dpr);canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";ctx.setTransform(dpr,0,0,dpr,0,0);
+  const layer=document.createElement("div");layer.className="textLayer";layer.style.width=viewport.width+"px";layer.style.height=viewport.height+"px";
+  paper.append(canvas,layer);stage.append(paper);
+  if(state.renderTask)try{state.renderTask.cancel()}catch{}
+  state.renderTask=page.render({canvasContext:ctx,viewport});
+  await state.renderTask.promise;
+  const textLayer=new pdfjsLib.TextLayer({textContentSource:textContent,container:layer,viewport});
+  await textLayer.render();
+  $("pageInfo").textContent=`${state.page} / ${state.pdf.numPages}`;setBusy(false);
+ }catch(e){if(e?.name!=="RenderingCancelledException")showError($("errorBox"),"This page could not be rendered. "+(e?.message||""));setBusy(false)}
+}
+function renderReflow(items){
+ const stage=$("stage");const box=document.createElement("article");box.className="paper reflow";box.dir=state.lang==="ar"?"rtl":"auto";
+ let lines=[],line="",lastY=null,lastX=null;
+ for(const it of items){const s=it.str||"";if(!s)continue;const y=it.transform?.[5]??0,x=it.transform?.[4]??0;
+  if(lastY!==null&&Math.abs(y-lastY)>3){lines.push(line);line=""}
+  if(line&&lastX!==null&&x-lastX>2)line+=" ";
+  line+=s;lastY=y;lastX=x+(it.width||0);
+ }
+ if(line)lines.push(line);
+ let text=lines.join("\n").replace(/([A-Za-zÀ-ž])-\s*\n\s*([a-zà-ž])/g,"$1$2").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n");
+ const paragraphs=text.split(/\n\s*\n|\n/g).map(x=>x.trim()).filter(Boolean);
+ if(!paragraphs.length)paragraphs.push(state.pageText.join(" "));
+ paragraphs.forEach(t=>{const p=document.createElement("p");p.textContent=t;box.append(p)});
+ stage.append(box);
+}
+$("openBtn").onclick=()=>$("fileInput").click();$("fileInput").onchange=e=>loadPdf(e.target.files[0]);$("welcomeInput").onchange=e=>loadPdf(e.target.files[0]);
+$("prevBtn").onclick=()=>{if(state.page>1){state.page--;renderPage()}};$("nextBtn").onclick=()=>{if(state.pdf&&state.page<state.pdf.numPages){state.page++;renderPage()}};
+$("viewMode").onchange=e=>setView(e.target.value);$("theme").onchange=e=>setTheme(e.target.value);
+$("settingsBtn").onclick=()=>{$("settingsPanel").classList.add("open");$("settingsPanel").setAttribute("aria-hidden","false");$("targetLang").value=state.lang;$("endpoint").value=localStorage.getItem("awr_endpoint")||"";$("apiKey").value=localStorage.getItem("awr_key")||"";$("model").value=localStorage.getItem("awr_model")||"gpt-4o-mini"};
+$("closeSettings").onclick=closeSettings;$("settingsPanel").addEventListener("click",e=>{if(e.target===$("settingsPanel"))closeSettings()});function closeSettings(){$("settingsPanel").classList.remove("open");$("settingsPanel").setAttribute("aria-hidden","true")}
+$("saveSettings").onclick=()=>{setLang($("targetLang").value);localStorage.setItem("awr_endpoint",$("endpoint").value.trim());localStorage.setItem("awr_key",$("apiKey").value.trim());localStorage.setItem("awr_model",$("model").value.trim()||"gpt-4o-mini");closeSettings();if(state.pdf&&state.view==="reflow")renderPage()};
+function hidePopup(){clearTimeout(state.fadeTimer);clearTimeout(state.hideTimer);$("popup").classList.remove("show");$("popup").textContent=""}
+function scheduleFade(){clearTimeout(state.fadeTimer);clearTimeout(state.hideTimer);state.fadeTimer=setTimeout(()=>$("popup").classList.remove("show"),4000);state.hideTimer=setTimeout(hidePopup,4400)}
+$("popup").addEventListener("pointerenter",()=>{clearTimeout(state.fadeTimer);clearTimeout(state.hideTimer);$("popup").classList.add("show")});$("popup").addEventListener("pointerleave",scheduleFade);$("popup").addEventListener("touchstart",()=>{clearTimeout(state.fadeTimer);clearTimeout(state.hideTimer)},{passive:true});$("popup").addEventListener("touchend",scheduleFade,{passive:true});
+function wordAtPoint(x,y){
+ let range=null;try{if(document.caretRangeFromPoint)range=document.caretRangeFromPoint(x,y);else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){range=document.createRange();range.setStart(p.offsetNode,p.offset);range.collapse(true)}}}catch{}
+ if(!range)return null;let node=range.startContainer,offset=range.startOffset;if(node.nodeType!==3)return null;
+ const txt=node.textContent||"";const re=/[\p{L}\p{M}\p{N}'’_-]/u;let a=Math.min(offset,txt.length),b=a;
+ while(a>0&&re.test(txt[a-1]))a--;while(b<txt.length&&re.test(txt[b]))b++;
+ let word=txt.slice(a,b).replace(/^[-_]+|[-_]+$/g,"");if(!word||!/\p{L}/u.test(word))return null;
+ const before=txt.slice(Math.max(0,a-45),a),after=txt.slice(b,b+45);
+ const context=(before+word+after).replace(/\s+/g," ").trim().slice(-110);
+ const r=document.createRange();r.setStart(node,a);r.setEnd(node,b);const rect=r.getBoundingClientRect();
+ return {word,context,rect,node};
+}
+let pointerStart=null;
+document.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"&&e.isPrimary)pointerStart={x:e.clientX,y:e.clientY,t:Date.now(),target:e.target};else if(e.pointerType==="mouse"&&e.button===0)pointerStart={x:e.clientX,y:e.clientY,t:Date.now(),target:e.target}});
+document.addEventListener("pointerup",async e=>{
+ if(!pointerStart||!state.pdf)return;const s=pointerStart;pointerStart=null;
+ if(Math.hypot(e.clientX-s.x,e.clientY-s.y)>9||Date.now()-s.t>650||e.pointerType==="touch"&&document.querySelectorAll(":active").length>1)return;
+ if(s.target.closest?.("button,select,input,#popup,.sheet"))return;
+ const hit=wordAtPoint(e.clientX,e.clientY);if(!hit)return;
+ const parts=hit.word.match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)*/gu)||[];
+ if(parts.length<1||parts.length>4)return;
+ await translateAndShow(hit,e.clientX,e.clientY);
+});
+document.addEventListener("scroll",hidePopup,true);document.addEventListener("keydown",e=>{if(e.key==="Escape"){hidePopup();closeSettings()}});
+function placePopup(x,y,rect){
+ const p=$("popup");p.style.left="0px";p.style.top="0px";p.classList.add("show");const w=p.offsetWidth,h=p.offsetHeight,pad=10;
+ let left=Math.max(pad,Math.min(innerWidth-w-pad,rect?.left??x));let top=(rect?.bottom??y)+9;
+ if(top+h>innerHeight-pad)top=(rect?.top??y)-h-9;if(top<pad)top=pad;
+ if(left+w>innerWidth-pad)left=innerWidth-w-pad;
+ p.style.left=left+"px";p.style.top=top+"px";
+}
+async function translateAndShow(hit,x,y){
+ const p=$("popup");hidePopup();p.textContent="…";placePopup(x,y,hit.rect);
+ const lang=state.lang,word=hit.word,cacheKey=lang+"|"+word.toLocaleLowerCase();
+ try{
+  if(state.controller)state.controller.abort();state.controller=new AbortController();
+  const translated=await translate(word,hit.context,lang,state.controller.signal);
+  p.textContent=translated;p.dir=lang==="ar"?"rtl":"auto";placePopup(x,y,hit.rect);state.vocab.push({word,translation:translated,language:lang,context:hit.context});scheduleFade();
+ }catch(e){if(e.name!=="AbortError"){p.textContent="Translation unavailable";placePopup(x,y,hit.rect);scheduleFade()}}
+}
+const memoryCache=new Map();
+async function translate(word,context,lang,signal){
+ const key=lang+"|"+word.toLocaleLowerCase();if(memoryCache.has(key))return memoryCache.get(key);
+ try{const saved=localStorage.getItem("awr_cache_"+key);if(saved){memoryCache.set(key,saved);return saved}}catch{}
+ const endpoint=localStorage.getItem("awr_endpoint"),apiKey=localStorage.getItem("awr_key"),model=localStorage.getItem("awr_model")||"gpt-4o-mini";
+ let result;
+ if(endpoint){
+  if(!apiKey)throw new Error("Missing API key");
+  const res=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+apiKey},signal,body:JSON.stringify({model,temperature:0,messages:[{role:"system",content:`Translate the given selected word or short expression into ${langNames[lang]}. Return only the translation, strictly 1 to 4 words, no explanation. Use context only to disambiguate. If it is a proper name, preserve it.`},{role:"user",content:`Selected text: ${word}\nNearby context (do not translate the whole context): ${context}`} ]})});
+  if(!res.ok)throw new Error("Translation endpoint returned "+res.status);
+  const data=await res.json();result=(data.choices?.[0]?.message?.content||"").trim().replace(/^["'“”]|["'“”]$/g,"");
+  result=result.split(/\s+/).slice(0,4).join(" ");
+  if(!result)throw new Error("Empty translation");
+ }else{
+  const norm=word.toLocaleLowerCase();const table=dict[lang]||{};result=table[norm]||dict.en[norm]||word;
+ }
+ memoryCache.set(key,result);try{localStorage.setItem("awr_cache_"+key,result)}catch{}return result;
+}
+$("exportBtn").onclick=()=>{
+ const rows=[["word","translation","target_language","context"],...state.vocab.map(v=>[v.word,v.translation,v.language,v.context])];
+ const csv=rows.map(r=>r.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+ const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-word-reader-vocabulary.csv";a.click();URL.revokeObjectURL(url);
+};
+setTheme(state.theme);setLang(state.lang);$("viewMode").value=state.view;$("theme").value=state.theme;
+window.addEventListener("resize",()=>{if(state.pdf)renderPage()});
+</script>
+</body></html>
